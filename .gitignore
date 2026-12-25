@@ -1,0 +1,18 @@
+# Local inputs, tools and build output
+work/
+*.apk
+*.aab
+*.dex
+*.class
+*.jar
+*.idsig
+*.log
+__pycache__/
+
+# Signing keys and secrets: never commit
+*.p12
+*.jks
+*.keystore
+*password*
+.env
+.env.*
