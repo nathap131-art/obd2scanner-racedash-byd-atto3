@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#13233a">
+<meta name="description" content="หน้าปัด OBD2 สำหรับ BYD Atto 3 บนเบราว์เซอร์">
+<title>RaceDash – BYD Atto 3</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root { color-scheme: dark; --cyan: #45ddf0; --green: #45e07a; --amber: #ffc24a; --white: #f4f8fc; --soft: #b4c4d6; --off: #2c445e; --panel: #14263c;
+  --u: min(100vw / 1280, (100dvh - 52px) / 665); }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { background: #070d17; }
+body { min-height: 100dvh; color: var(--white); background: linear-gradient(#13233a, #070d17) fixed; font-family: Roboto, "Noto Sans Thai", system-ui, sans-serif;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; }
+:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+main { min-height: 100dvh; display: grid; align-content: space-between; padding: 0 calc(28 * var(--u)) calc(16 * var(--u));
+  grid-template: "top top top" auto "left gauge right" auto "power power power" auto "cells cells cells" auto / 1fr calc(470 * var(--u)) 1fr; }
+header { grid-area: top; display: flex; align-items: center; gap: 8px; min-height: 48px; }
+header h1 { font-size: max(12px, calc(19 * var(--u))); font-weight: 500; color: var(--soft); white-space: nowrap; }
+#demo-badge { font-size: 12px; background: var(--amber); color: #1d1500; border-radius: 4px; padding: 2px 8px; white-space: nowrap; }
+header .gap { flex: 1; }
+header button { background: none; color: var(--cyan); min-height: 48px; padding: 0 10px; font-size: max(14px, calc(22 * var(--u))); white-space: nowrap; }
+.big { font-family: "Roboto Condensed", "Arial Narrow", Roboto, system-ui, sans-serif; font-weight: 700; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }
+.side { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(12 * var(--u)); text-align: center; }
+#left { grid-area: left; } #right { grid-area: right; }
+.state { display: flex; align-items: center; gap: .45em; font-size: calc(28 * var(--u)); font-weight: 500; white-space: nowrap; }
+.state::before { content: ""; width: .62em; height: .62em; border-radius: 50%; background: var(--soft); }
+.state[data-s=ok]::before { background: var(--green); } .state[data-s=wait]::before { background: var(--amber); }
+.name { font-size: calc(24 * var(--u)); color: var(--soft); }
+.side .big { font-size: calc(82 * var(--u)); }
+#soc { color: var(--green); } #range { color: var(--cyan); } .low #soc { color: var(--amber); }
+#soc-bar { display: flex; gap: calc(3 * var(--u)); }
+#soc-bar i { width: calc(8 * var(--u)); height: calc(22 * var(--u)); background: var(--off); }
+#soc-bar .on { background: var(--green); } .low #soc-bar .on { background: var(--amber); }
+#road { width: calc(222 * var(--u)); height: calc(22 * var(--u)); }
+#gauge { grid-area: gauge; width: 100%; display: block; }
+#track, #progress { fill: none; stroke-width: 9; } #track { stroke: #2b5878; }
+#progress { stroke: var(--cyan); stroke-dasharray: 1 1; transition: stroke-dashoffset .25s linear; }
+.major { stroke: var(--white); stroke-width: 4.5; } .minor { stroke: #7f9bb3; stroke-width: 2; }
+#gauge text { fill: var(--white); text-anchor: middle; font-size: 22px; }
+#gauge #speed { font-size: 150px; } #gauge #unit { font-size: 31px; fill: var(--cyan); }
+#power { grid-area: power; }
+.labels { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; font-size: calc(24 * var(--u)); padding-bottom: calc(8 * var(--u)); }
+.labels :first-child { color: var(--green); } .labels :last-child { color: var(--cyan); text-align: right; } #kw { font-size: calc(40 * var(--u)); }
+#power-bar { display: flex; gap: calc(4 * var(--u)); position: relative; }
+#power-bar i { flex: 1; height: calc(24 * var(--u)); background: var(--off); } #power-bar .use { background: var(--cyan); } #power-bar .regen { background: var(--green); }
+#power-bar::after { content: ""; position: absolute; left: 50%; top: calc(-5 * var(--u)); bottom: calc(-5 * var(--u)); width: calc(4 * var(--u)); transform: translateX(-50%); background: var(--white); }
+#cells { grid-area: cells; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--panel); border-radius: calc(14 * var(--u)); padding: calc(14 * var(--u)) 0; text-align: center; }
+#cells > div + div { border-left: 1px solid var(--off); } #cells .big { font-size: calc(42 * var(--u)); }
+#charge, #note { grid-column: 1 / -1; text-align: center; } #charge { color: var(--green); font-size: max(14px, calc(24 * var(--u))); padding-top: calc(10 * var(--u)); }
+#note { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); margin: auto; max-width: 560px; background: #3a2c0b; color: #ffe2a6; border-radius: 10px; padding: 12px 16px; font-size: 15px; }
+@media (orientation: portrait) {
+  :root { --u: min(100vw / 560, (100dvh - 52px) / 1015); }
+  main { grid-template: "top top" auto "gauge gauge" auto "left right" auto "power power" auto "cells cells" auto / 1fr 1fr; }
+  #gauge { width: calc(500 * var(--u)); margin: auto; }
+  .side .big { font-size: calc(60 * var(--u)); }
+  header:has(#demo-badge:not([hidden])) h1 { display: none; }
+  #cells { grid-template-columns: 1fr 1fr; row-gap: calc(16 * var(--u)); } #cells > div:nth-child(3) { border-left: 0; }
+}
+dialog { margin: auto; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; border: 0; border-radius: 16px; background: #13233a; color: var(--white); padding: 20px; font-size: 16px; line-height: 1.5; }
+dialog::backdrop { background: rgb(3 7 13 / .72); }
+dialog h2 { font-size: 21px; padding-right: 48px; } dialog h3 { font-size: 17px; margin: 24px 0 8px; } dialog p { color: var(--soft); margin: 6px 0; }
+.x { position: absolute; top: 12px; right: 12px; width: 48px; height: 48px; background: none; font-size: 24px; color: var(--soft); }
+.act { display: block; width: 100%; min-height: 52px; margin-top: 12px; padding: 10px 16px; border-radius: 10px; background: #22405f; text-align: left; font-weight: 500; }
+.act small { display: block; font-weight: 400; font-size: 14px; color: var(--soft); }
+.act.main { background: var(--cyan); color: #04202a; } .act.main small { color: #0b3a47; }
+.act:disabled { background: #1a2c42; color: #8194a8; cursor: default; } .act:disabled small { color: #8194a8; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .pair .act { text-align: center; }
+.help { background: #0c1828; border-radius: 10px; padding: 12px 16px; margin-top: 14px; } .help a { color: var(--cyan); } #page-url { overflow-wrap: anywhere; color: var(--white); }
+label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+select, input[type=number] { background: #0c1828; border: 1px solid #3a5676; border-radius: 8px; min-height: 44px; padding: 0 10px; } input[type=number] { width: 90px; } input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--cyan); }
+#health div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--off); } #health dt { color: var(--soft); } #health dd { text-align: right; font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { #progress { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>ATTO 3 / RACE DASH</h1><span id="demo-badge" hidden>สาธิต ไม่ใช่ข้อมูลรถ</span><span class="gap"></span><button id="connect-open">เชื่อมต่อ</button><button id="menu-open">เมนู</button></header>
+  <section class="side" id="left"><div class="state" id="obd"><span id="obd-text"></span></div><div class="name">แบตคงเหลือ</div><div class="big" id="soc">—</div><div id="soc-bar"></div></section>
+  <svg id="gauge" viewBox="-235 -235 470 400" role="img" aria-label="มาตรวัดความเร็ว">
+    <defs><radialGradient id="glow"><stop offset="0" stop-color="#17456b"/><stop offset="1" stop-color="#17456b" stop-opacity="0"/></radialGradient></defs>
+    <circle r="212" cy="10" fill="url(#glow)"/><path id="track"/><path id="progress" pathLength="1"/><g id="ticks"></g>
+    <path id="needle" d="M198 0L228-12V12Z" fill="#f4f8fc"/><text id="speed" class="big" y="52">—</text><text id="unit" class="big" y="100">km/h</text>
+  </svg>
+  <section class="side" id="right"><div class="state" id="gps"><span id="gps-text"></span></div><div class="name">ระยะทางโดยประมาณ</div><div class="big" id="range">—</div>
+    <svg id="road" viewBox="0 0 222 22" aria-hidden="true"><path d="M20 11H202" stroke="#9db4c8" stroke-width="3" stroke-dasharray="12 8"/><circle cx="11" cy="11" r="7" fill="none" stroke="#45ddf0" stroke-width="4"/><circle cx="211" cy="11" r="9" fill="#45ddf0"/></svg></section>
+  <section id="power"><div class="labels"><span>รับคืน / ชาร์จ</span><span class="big" id="kw">— kW</span><span>จ่ายไฟ</span></div><div id="power-bar"></div><div id="charge" hidden></div></section>
+  <section id="cells">
+    <div><div class="name">อุณหภูมิแบต</div><div class="big" id="temp">—</div></div><div><div class="name">ระยะทริป (GPS)</div><div class="big" id="trip">—</div></div>
+    <div><div class="name">แรงดันแพ็ก</div><div class="big" id="volts">—</div></div><div><div class="name">แบตเตอรี่ 12V</div><div class="big" id="aux">—</div></div>
+  </section>
+  <div id="note" role="status" hidden></div>
+</main>
+
+<dialog id="connect" aria-labelledby="ct"><button class="x" aria-label="ปิด">×</button><h2 id="ct">เชื่อมต่อกล่อง OBD</h2>
+  <p>เสียบกล่อง เปิดรถเป็น ON/READY และเปิด Bluetooth กับตำแหน่งบนเครื่องนี้</p>
+  <button class="act main" id="ble">Bluetooth LE<small>กล่อง BLE / Bluetooth 4.0 ขึ้นไป</small></button>
+  <button class="act" id="classic">Bluetooth แบบเก่า<small>จับคู่กล่องในการตั้งค่า Android ก่อน (PIN มักเป็น 1234 หรือ 0000)</small></button>
+  <button class="act" id="demo">ดูตัวอย่าง<small>ข้อมูลจำลอง ไม่ต้องมีรถ</small></button>
+  <div class="help" id="help-apple" hidden><strong>iPhone / iPad</strong><p>Safari และ Chrome บน iPhone ต่อ Bluetooth จากเว็บไม่ได้ ให้ติดตั้ง <a href="https://apps.apple.com/app/id1492822055">Bluefy</a> แล้วเปิดหน้านี้ในแอปนั้น ใช้ได้เฉพาะกล่อง BLE</p><p id="page-url"></p></div>
+  <div class="help" id="help-android" hidden><strong>ปุ่มที่กดไม่ได้</strong><p>เบราว์เซอร์นี้ยังไม่รองรับ ให้เปิดด้วย Chrome รุ่นล่าสุดบน Android ผ่านลิงก์ https</p></div>
+</dialog>
+
+<dialog id="menu" aria-labelledby="mt"><button class="x" aria-label="ปิด">×</button><h2 id="mt">เมนู</h2>
+  <div class="pair"><button class="act" id="reset">เริ่มทริปใหม่</button><button class="act" id="full">เต็มจอ</button></div>
+  <h3>สุขภาพแบต</h3><div class="pair"><button class="act" id="read-health">อ่านค่า</button><button class="act" id="read-modules">ราย 10 โมดูล</button></div><p id="health-note"></p><dl id="health"></dl>
+  <h3>ตั้งค่ารถ</h3>
+  <label>รุ่นแบต<select id="capacity"><option value="60.48">Extended 60.48 kWh</option><option value="49.92">Standard 49.92 kWh</option></select></label>
+  <label>อัตราสิ้นเปลืองตั้งต้น (kWh/100 km)<input id="per100" type="number" min="8" max="35" step="0.5"></label>
+  <label>สลับเครื่องหมายกระแส<input id="invert" type="checkbox"></label>
+  <p>ข้อมูลรถและตำแหน่งอยู่ในเครื่องนี้เท่านั้น ไม่ส่งไปที่อื่น หน้าเว็บทำงานเฉพาะตอนเปิดจออยู่ ตั้งค่าให้เสร็จก่อนออกรถ</p>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

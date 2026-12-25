@@ -10,6 +10,21 @@ RaceDash 1.7.2: an Android OBD2 dashboard for the BYD Atto 3 Extended (60.48 kWh
 
 Tested only against a simulated adapter and GPS, not yet in a car.
 
+## Web version
+
+`docs/` is the same dashboard as a web page, for phones and tablets. It reads the car straight from the browser and sends nothing to any server.
+
+| Device | Browser | Adapter |
+| --- | --- | --- |
+| Android phone or tablet | Chrome | Bluetooth LE; Bluetooth Classic in recent versions (137 or later) |
+| iPhone, iPad | [Bluefy](https://apps.apple.com/app/id1492822055), not Safari or Chrome | Bluetooth LE only |
+
+It must be served over https. To publish it with GitHub Pages: Settings > Pages > Deploy from a branch > `main`, folder `/docs`. Add `?demo` to the address for simulated data.
+
+The page only works while it is open on screen, so it does not record in the background and keeps no trip history. Use the app for that. It has been tested only with a simulated adapter in Chromium.
+
+Test: `node test/web.js` (needs Playwright and Python 3).
+
 ## How this is built
 
 There is no original source project. 1.7 is made from the 1.6 APK: only `classes7.dex` (the `RaceDash*` and `RaceCockpitView` classes) is replaced, and the manifest is patched.
