@@ -25,6 +25,10 @@ The page only works while it is open on screen, so it does not record in the bac
 
 Test: `node test/web.js` (needs Playwright and Python 3).
 
+## Game
+
+`docs/game/` is a separate browser game in Thai, not connected to the dashboard: drive for food delivery, ride-hailing and taxi jobs, and manage fuel or charging, meals, houses, loans and savings. Open `docs/game/index.html`. Progress is saved in that browser only. Prices, pay rates and vehicles are in the tables at the top of `docs/game/game.js`.
+
 ## How this is built
 
 There is no original source project. 1.7 is made from the 1.6 APK: only `classes7.dex` (the `RaceDash*` and `RaceCockpitView` classes) is replaced, and the manifest is patched.
