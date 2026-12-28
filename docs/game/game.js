@@ -33,7 +33,7 @@ const WHO=['คุณแนน','ลุงสมชาย','น้องพล�
 const GOALS=[['j1','ส่งงานแรกสำเร็จ',s=>s.jobs>=1,100],['j25','ส่งครบ 25 งาน',s=>s.jobs>=25,600],['v2','ซื้อรถคันที่สอง',s=>s.veh.length>=2,300],['dep','มีเงินฝากธนาคาร ฿5,000',s=>s.bank>=5000,300],['ev','เป็นเจ้าของรถไฟฟ้า',s=>s.veh.some(v=>CARS[v.m].en=='ev'),500],['car','เป็นเจ้าของรถยนต์',s=>s.veh.some(v=>CARS[v.m].k=='car'),1000],['home','มีบ้านเป็นของตัวเอง',s=>s.home>=1,1500],['r49','เรตติ้ง 4.9 หลังส่งครบ 30 งาน',s=>s.jobs>=30&&s.rating>=4.9,1000],['j100','ส่งครบ 100 งาน',s=>s.jobs>=100,3000],['win','ได้คฤหาสน์และไม่มีหนี้',s=>s.home>=4&&s.loan+s.shark<1,0]];
 
 /* ---------- เมือง ---------- */
-const P=440,RW=58,NX=9,NY=7,KM=700,LANE=27,CURB=45;
+const P=440,RW=58,NX=9,NY=7,KM=700,LANE=27,CURB=45,STOP=86;
 const MAP=['ESCFWOSGT','SRSBWCDSF','FCKSWHOES','SGSMWFTCO','TSHFWSGRS','CDSEWKSBF','SFSOWSMSC'];
 const NAMES={S:['ตึกแถวเจริญสุข','ซอยร่มเย็น','ตลาดพลอยงาม','ซอยมะลิ','ตึกแถวรุ่งเรือง','ซอยลุงดำ'],C:['คอนโดฟ้าใส','คอนโดริมราง','คอนโดสุขใจ'],O:['ตึกสาทรวิว','อาคารรุ่งโรจน์','ออฟฟิศพระรามเก้า'],F:['ตลาดโต้รุ่ง','ครัวเจ๊หมวย','ศูนย์อาหารอิ่มดี'],M:['ห้างเมืองทอง'],T:['วัดบัวแก้ว'],K:['สวนร่มไม้'],G:['ปั๊มน้ำมัน'],E:['สถานีชาร์จ'],B:['ธนาคารออมทรัพย์สุข'],D:['โชว์รูมรถ'],H:['สำนักงานขายบ้าน'],R:['อู่ช่างเอก'],W:['คลอง']};
 const POIN={G:'ปั๊มน้ำมัน',E:'สถานีชาร์จไฟ',B:'ธนาคาร',D:'โชว์รูมรถ',H:'ซื้อบ้าน',R:'อู่ซ่อมรถ',F:'ร้านข้าว'},POIC={G:'#e4572e',E:'#1687d9',B:'#6a3fc0',D:'#262330',H:'#0c7a55',R:'#a35a12',F:'#c77700'};
@@ -66,7 +66,7 @@ HOMES.forEach((h,k)=>{h.x=(h.at[0]+.5)*P;h.y=(h.at[1]+1)*P-CURB;const b=blocks[h
 
 /* ---------- สถานะ ---------- */
 const KEY='rider-krungthep-1';
-const fresh=()=>({v:1,cash:500,bank:0,loan:0,shark:0,credit:600,missed:0,day:1,min:420,hunger:75,energy:100,rating:4.5,jobs:0,earned:0,veh:[{m:'old',fuel:.75,cond:85}],cur:0,home:0,x:HOMES[0].x+60,y:HOMES[0].y,a:0,done:{},log:[],inn:0,out:0,job:null,rain:0,rainT:900,over:0});
+const fresh=()=>({v:1,cash:500,bank:0,loan:0,shark:0,credit:600,missed:0,day:1,min:420,hunger:75,energy:100,rating:4.5,jobs:0,earned:0,veh:[{m:'old',fuel:.75,cond:85}],cur:0,home:0,x:HOMES[0].x+60,y:HOMES[0].y,a:0,done:{},log:[],inn:0,out:0,job:null,rain:0,rainT:900,over:0,easy:true});
 let S=fresh(),playing=false,sheet=null,offers=[],nav=null,saved=false;
 const load=o=>{const f=fresh();if(o&&o.v==1&&Array.isArray(o.veh)&&o.veh.length&&o.veh.every(v=>CARS[v.m])){S={...f,...o};S.cur=clamp(S.cur|0,0,S.veh.length-1);return true}return false};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -165,19 +165,33 @@ npc.forEach(pose);
 const peds=[];for(let k=0;k<110;k++){const b=pick(spots);peds.push({b,t:random()*4,v:(random()<.5?-1:1)*(.03+random()*.03),c:pick(PASTEL),h:pick(['#2a1a14','#4a2c1a','#171320'])})}
 
 /* ---------- ผู้เล่น ---------- */
-const keys={};let vx=0,vy=0,joy=null,brake=false,hitT=0,lastBox='',fwd=0,towing=0;
+const keys={},pad={d:-1,x:0,y:0};let kd=[];
+const ARW={ArrowRight:0,KeyD:0,ArrowDown:1,KeyS:1,ArrowLeft:2,KeyA:2,ArrowUp:3,KeyW:3};
+// โหมดขับง่าย: เลือกจุดเล็งข้างหน้าในเลนซ้ายของถนน ถ้ายังไม่ถึงแยกให้วิ่งตามถนนเดิมไปก่อนแล้วค่อยเลี้ยว
+function assist(d,m){
+ const near=v=>v-round(v/P)*P,onH=abs(near(S.y))<RW,onV=abs(near(S.x))<RW;let cap=9e9,go=d;
+ if(d%2?!onV:!onH){go=d%2?(cos(S.a)>=0?0:2):(sin(S.a)>=0?1:3);const q=go%2?S.y:S.x,D=DIR[go][go%2],n=(D>0?Math.ceil(q/P):floor(q/P))*P;cap=max(130,abs(n-q)*1.5)}
+ const L=left(go),D=DIR[go],ax=go%2?round(S.x/P)*P+L[0]*LANE:S.x+D[0]*75,ay=go%2?S.y+D[1]*75:round(S.y/P)*P+L[1]*LANE,a=Math.atan2(ay-S.y,ax-S.x);
+ if(abs(angd(a,S.a))>.45)cap=min(cap,135);
+ for(const n of npc){if(n.go>0)continue;const x=n.x-S.x,y=n.y-S.y,f=x*D[0]+y*D[1],w=abs(x*D[1]-y*D[0]);if(f>0&&f<110&&w<22)cap=min(cap,f<58?0:max(0,(cos(n.a)*D[0]+sin(n.a)*D[1])*n.v)+(f-58)*2)}
+ return{a,cap}}
+let vx=0,vy=0,joy=null,brake=false,hitT=0,lastBox='',fwd=0,towing=0;
 function drive(dt){
  const c=C(),v=V();let thr=0,st=0,pivot=0;
- if(keys.ArrowUp||keys.KeyW)thr=1;if(keys.ArrowDown||keys.KeyS)thr=-1;
+ if(pad.y<0)thr=1;if(pad.y>0)thr=-1;if(pad.x)st=pad.x;if(keys.ArrowUp||keys.KeyW)thr=1;if(keys.ArrowDown||keys.KeyS)thr=-1;
  if(keys.ArrowLeft||keys.KeyA)st=-1;if(keys.ArrowRight||keys.KeyD)st=1;
  if(joy&&joy.m>.15){const d=angd(Math.atan2(joy.y,joy.x),S.a);st=clamp(d*2.6,-1,1);thr=joy.m*(abs(d)>1.7?.3:1);pivot=.55}
+ let cap=9e9;const wheel=!S.easy;
+ if(!wheel&&!joy){thr=st=0;const d=pad.d>=0?pad.d:kd.length?kd[kd.length-1]:-1;if(d>=0){const q=assist(d),e=angd(q.a,S.a);st=clamp(e*3,-1,1);thr=abs(e)>1.7?.35:1;pivot=.75;cap=q.cap}}
+ if(!wheel&&S.job){const m=man(S,S.job.st?S.job.b:S.job.a);if(m<STOP-12)cap=0;else if(m<260)cap=min(cap,max(70,(m-50)*1.6))}
  const hb=keys.Space||brake,ca=cos(S.a),sa=sin(S.a);let f=vx*ca+vy*sa,l=-vx*sa+vy*ca;
  const weak=(S.hunger<15?.75:1)*(S.energy<12?.8:1)*(v.cond<25?.6:1),top=c.top*weak;
  if(v.fuel<=0)thr=0;
- if(hb)f-=sign(f)*min(abs(f),520*dt);
+ if(hb||f>cap+25||(cap<=0&&f>0))f-=sign(f)*min(abs(f),520*dt);
+ else if(thr>0&&f>=cap);
  else if(thr>0)f+=(f<0?500:c.acc*max(.12,1-f/top))*thr*dt;
  else if(thr<0)f=f>5?f-460*dt:max(-90,f-160*dt);
- else f-=sign(f)*min(abs(f),90*dt);
+ else f-=sign(f)*min(abs(f),(wheel?90:260)*dt);
  if(f>top)f-=min(f-top,300*dt);
  l*=Math.exp(-(S.rain?5:10)*(hb?.35:1)*dt);
  S.a+=st*(c.k=='bike'?3.7:3.1)*max(pivot,clamp(abs(f)/100,0,1))*(f<-3?-1:1)/(1+abs(f)/700)*dt;
@@ -200,8 +214,8 @@ function drive(dt){
 }
 function crash(p){if(p<70||hitT>0)return;hitT=.7;V().cond=max(5,V().cond-p/45);beep(90,.25,0,'sawtooth',.14);if(S.job?.st){S.job.bump++;toast(S.job.t=='food'?'อาหารหกแล้ว!':'ผู้โดยสารตกใจ!','bad')}}
 function near(){
- if(hypot(vx,vy)>60)return null;const o=[];const h=HOMES[S.home];if(man(S,h)<75)o.push({d:man(S,h),k:'home',n:'เข้า'+h.n});
- for(const p of pois){const d=man(S,p);if(d<75)o.push({d,k:p.t,n:'เข้า'+POIN[p.t]})}
+ if(hypot(vx,vy)>60)return null;const o=[];const h=HOMES[S.home];if(man(S,h)<STOP)o.push({d:man(S,h),k:'home',n:'เข้า'+h.n});
+ for(const p of pois){const d=man(S,p);if(d<STOP)o.push({d,k:p.t,n:'เข้า'+POIN[p.t]})}
  if(V().fuel<=0&&!o.some(p=>p.k==(C().en=='ev'?'E':'G')))return{k:'tow',n:'เรียกรถลาก ฿250'};
  return o.sort((a,b)=>a.d-b.d)[0]||null;
 }
@@ -303,7 +317,7 @@ function render(t){
  for(const p of peds){const b=p.b;if(abs(b.x+162-cam.x)>hw+200||abs(b.y+162-cam.y)>hh+200)continue;const s=((p.t%4)+4)%4,e=floor(s),u=(s-e)*(b.z-20)+10,m=10,x=b.x+[u,b.z-m,b.z-u,m][e],y=b.y+[m,u,b.z-m,b.z-u][e];if(hypot(x-S.x,y-S.y)<26)continue;g.fillStyle='#2a123833';g.beginPath();g.arc(x+2,y+2,5.5,0,TAU);g.fill();g.fillStyle=p.c;g.beginPath();g.ellipse(x,y,e%2?6.5:4.2,e%2?4.2:6.5,0,0,TAU);g.fill();g.fillStyle=p.h;g.beginPath();g.arc(x,y,3.4,0,TAU);g.fill()}
  if(S.job&&!S.job.st){const p=S.job.a,x=p.x+(p.y%P>P-60?0:36),y=p.y+(p.y%P>P-60?-36:0);g.fillStyle=S.job.t=='food'?'#fff':'#ffd21f';g.beginPath();g.ellipse(x,y,9,6,0,0,TAU);g.fill();g.fillStyle='#e0a878';g.beginPath();g.arc(x+9,y-5+(calm?0:sin(t*9)*3),3,0,TAU);g.fill();g.fillStyle='#2a1a14';g.beginPath();g.arc(x,y,4.6,0,TAU);g.fill()}
  for(const n of npc){if(abs(n.x-cam.x)>hw+40||abs(n.y-cam.y)>hh+40)continue;if(n.k=='tuk')tuk(g,n);else sprite(g,n.x,n.y,n.a,{k:n.k,c:n.c},{shirt:'#4b6fa8',helm:n.c=='#f4f1ea'?'#e4572e':'#f4f1ea',sg:n.sg,br:n.v<20})}
- sprite(g,S.x,S.y,S.a,C(),{box:S.job?.t=='food'&&S.job.st,pax:S.job&&S.job.t!='food'&&S.job.st,br:brake||keys.Space||keys.ArrowDown||keys.KeyS});
+ sprite(g,S.x,S.y,S.a,C(),{box:S.job?.t=='food'&&S.job.st,pax:S.job&&S.job.t!='food'&&S.job.st,br:brake||keys.Space||(!S.easy&&(keys.ArrowDown||keys.KeyS))});
  // ไฟจราจร
  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)for(let d=0;d<4;d++){const D=DIR[d];if(!inb(i-D[0],j-D[1]))continue;const L=left(d),x=i*P-D[0]*(RW+3)+L[0]*(RW+9),y=j*P-D[1]*(RW+3)+L[1]*(RW+9),s=light(i,j,d);g.fillStyle='#1c1722';g.beginPath();g.arc(x,y,8.5,0,TAU);g.fill();g.fillStyle=['#35e08a','#ffd21f','#ff3b3b'][s];g.beginPath();g.arc(x,y,5.5,0,TAU);g.fill()}
  const os=[];for(const b of vis)for(const o of b.o){const dx=o.x+o.w/2-cam.x,dy=o.y+o.h/2-cam.y;if(abs(dx)-o.w/2>hw+30||abs(dy)-o.h/2>hh+30)continue;o.dd=max(abs(dx)-o.w/2,0)+max(abs(dy)-o.h/2,0);os.push(o)}
@@ -337,7 +351,7 @@ function hud(){
  setH($('bars'),[['food',S.hunger,'ความอิ่ม'],['bed',S.energy,'แรง'],[c.en,v.fuel*100,c.en=='ev'?'แบต':'น้ำมัน'],['fix',v.cond,'สภาพรถ']].map(([i,n,l])=>`<div class="bar${n<20?' low':''}" role="img" aria-label="${l} ${round(n)}%"><svg class="i"><use href="#s-${i}"/></svg><i><u style="width:${round(n)}%"></u></i><span class="num">${round(n)}%</span></div>`).join(''));
  const j=S.job,T=target();
  if(j){const l=j.due-now();setH($('job'),`<h3>${j.st?'ไปส่ง':'ไปรับ'}ที่ ${(j.st?j.b:j.a).n}</h3><p>${JT[j.t].n} ${j.t=='food'?j.it:j.who} <b>${baht(j.pay)}</b></p><p class="${l<0?'dn':''}">${l<0?'สายแล้ว '+round(-l):'เหลือ '+round(l)} นาที, อีก ${(man(S,j.st?j.b:j.a)/KM).toFixed(1)} กม.</p>${hold>0?`<div id="prog"><u style="width:${round(hold*100)}%"></u></div>`:''}`)}
- else setH($('job'),nav?`<h3>นำทางไป ${nav.n}</h3><p>อีก ${(man(S,nav)/KM).toFixed(1)} กม.</p>`:`<h3>ยังไม่มีงาน</h3><p>เปิดมือถือเพื่อเลือกงาน ตอนนี้มี ${offers.length} งานรออยู่</p><p id="hint" class="note">ลูกศรหรือ WASD ขับ, Space เบรก, E เข้าร้าน, J มือถือ</p>`);
+ else setH($('job'),nav?`<h3>นำทางไป ${nav.n}</h3><p>อีก ${(man(S,nav)/KM).toFixed(1)} กม.</p>`:`<h3>ยังไม่มีงาน</h3><p>เปิดมือถือเพื่อเลือกงาน ตอนนี้มี ${offers.length} งานรออยู่</p><p id="hint" class="note">กดลูกศรไปทิศที่ต้องการ, Space เบรก, E เข้าร้าน, J มือถือ</p>`);
  act=near();$('act').hidden=!act;if(act)setT('actb',act.n);mini();
 }
 
@@ -358,7 +372,7 @@ const VIEW={
  cars(){return{t:'รถของฉัน',s:`มี ${S.veh.length} คัน จอดได้ ${HOMES[S.home].slots} คัน`,h:S.veh.map((v,i)=>vrow(v.m,`ค่าแรง ${pays(CARS[v.m])}<br>${enn(CARS[v.m])}, วิ่งได้ ${CARS[v.m].range} กม.<br>พลังงาน ${round(v.fuel*100)}%, สภาพ ${round(v.cond)}%`,i==S.cur?'<b class="up">กำลังขับ</b>':'')).join('')+'<p class="note">สลับรถได้ที่บ้านหรือโชว์รูม</p>'}},
  money(){const r=min(3000-S.shark,3000);return{t:'การเงิน',s:'ฝาก ถอน และกู้ธนาคาร ต้องไปที่ธนาคาร',h:debt()+li('เงินกู้นอกระบบ',`ค้างอยู่ ${baht(S.shark)} กู้ได้ทันทีไม่เกิน ฿3,000 แต่ดอกเบี้ยวันละ 10%`,bt('shark:1000','กู้ ฿1,000',r<1000?'disabled':'')+(S.shark>0?bt('sharkpay','คืน '+baht(min(S.shark,max(0,S.cash))),S.cash<1?'disabled':'class="go"'):''))+'<h3>รายการล่าสุด</h3>'+(S.log.slice(0,20).map(l=>li(l[2],`วันที่ ${l[0]} เวลา ${hm(l[1])}`,`<b class="num ${l[3]>0?'up':'dn'}">${l[3]>0?'+':''}${baht(l[3])}</b>`)).join('')||'<p>ยังไม่มีรายการ</p>')}},
  goal(){return{t:'เป้าหมายชีวิต',s:`รายได้จากงานสะสม ${baht(S.earned)}`,h:GOALS.map(q=>li(q[1],q[3]?'รางวัล '+baht(q[3]):'จบเกมแบบสวยงาม',S.done[q[0]]?`<b class="up">สำเร็จวันที่ ${S.done[q[0]]}</b>`:'<span class="note">ยังไม่สำเร็จ</span>')).join('')}},
- help(){return{t:'วิธีเล่น',s:'เกมหยุดเวลาทุกครั้งที่เปิดหน้าต่าง',h:`<h3>ขับรถ</h3><p>คอม: ลูกศรหรือ WASD, Space เบรก, E เข้าร้าน, J เปิดมือถือ<br>มือถือ: ลากนิ้วบนถนนไปทางที่อยากไป แล้วกดปุ่มเบรก</p><h3>ทำงาน</h3><p>เลือกงานในมือถือ ขับตามเส้นประสีชมพู แล้วจอดนิ่งในวงกลม ส่งทันเวลาและไม่ชนจะได้ 5 ดาวพร้อมทิป ช่วงเช้า เที่ยง เย็น ดึก และฝนตก ค่างานสูงขึ้น</p><h3>ดูแลตัวเองกับรถ</h3><p>หิวหรือง่วงมากรถจะวิ่งช้า ถ้าหมดหลอดจะเสียเงินเยอะ รถน้ำมันเติมที่ปั๊ม รถไฟฟ้าชาร์จที่สถานีซึ่งถูกกว่าแต่ใช้เวลา ฝ่าไฟแดงอาจโดนปรับ</p><h3>เงิน</h3><p>ทุกเที่ยงคืนจะคิดค่าเช่า ดอกเบี้ยเงินฝาก และตัดผ่อนหนี้ 3% ค้างผ่อนสามงวดติดธนาคารจะยึดรถหรือบ้าน</p><p class="note">เกมบันทึกเองในเบราว์เซอร์เครื่องนี้ ย้ายเครื่องหรือล้างข้อมูลเบราว์เซอร์แล้วเซฟจะหาย</p>`}},
+ help(){return{t:'วิธีเล่น',s:'เกมหยุดเวลาทุกครั้งที่เปิดหน้าต่าง',h:`<h3>ขับรถ</h3><p>${S.easy?'กดปุ่มลูกศรบนจอหรือบนคีย์บอร์ดค้างไว้ รถจะไปทิศนั้น กดล่วงหน้าได้ รถจะเลี้ยวให้เองที่แยกถัดไป ชิดเลนซ้ายให้ และจอดในวงกลมรับส่งให้เอง ปล่อยปุ่มแล้วรถจะหยุด':'ลูกศรขึ้นคือคันเร่ง ลงคือเบรกและถอย ซ้ายขวาคือหักเลี้ยว'}</p><div class="row">${bt('easy:1','ขับง่าย',S.easy?'class="go" aria-pressed="true"':'aria-pressed="false"')}${bt('easy:','บังคับพวงมาลัยเอง',S.easy?'aria-pressed="false"':'class="go" aria-pressed="true"')}</div><p style="margin-top:10px">Space เบรก, E เข้าร้าน, J เปิดมือถือ หรือลากนิ้วบนถนนแทนปุ่มลูกศรก็ได้</p><h3>ทำงาน</h3><p>เลือกงานในมือถือ ขับตามเส้นประสีชมพู แล้วจอดในวงกลม ส่งทันเวลาและไม่ชนจะได้ 5 ดาวพร้อมทิป ช่วงเช้า เที่ยง เย็น ดึก และฝนตก ค่างานสูงขึ้น</p><h3>ดูแลตัวเองกับรถ</h3><p>หิวหรือง่วงมากรถจะวิ่งช้า ถ้าหมดหลอดจะเสียเงินเยอะ รถน้ำมันเติมที่ปั๊ม รถไฟฟ้าชาร์จที่สถานีซึ่งถูกกว่าแต่ใช้เวลา ฝ่าไฟแดงอาจโดนปรับ</p><h3>เงิน</h3><p>ทุกเที่ยงคืนจะคิดค่าเช่า ดอกเบี้ยเงินฝาก และตัดผ่อนหนี้ 3% ค้างผ่อนสามงวดติดธนาคารจะยึดรถหรือบ้าน</p><p class="note">เกมบันทึกเองในเบราว์เซอร์เครื่องนี้ ย้ายเครื่องหรือล้างข้อมูลเบราว์เซอร์แล้วเซฟจะหาย</p>`}},
  G(){const v=V(),c=C();if(c.en=='ev')return{t:'ปั๊มน้ำมัน',s:'',h:`<p>${c.n} เป็นรถไฟฟ้า ต้องไปสถานีชาร์จ</p>`+bt('nav:E','นำทางไปสถานีชาร์จ','class="go"')};const f=1-v.fuel,m=clamp(S.cash/c.full,0,f);return{t:'ปั๊มน้ำมัน',s:`${c.n} เหลือ ${round(v.fuel*100)}% เงินสด ${baht(S.cash)}`,h:li('เติมเต็มถัง',`วิ่งได้ ${c.range} กม.`,bt('fuel:'+f,baht(Math.ceil(f*c.full)),'class="go"'+(f<.01?' disabled':'')))+li('เติมครึ่งถัง','เพิ่ม 50%',bt('fuel:.5',baht(c.full*.5),f<.5?'disabled':''))+li('เติมเท่าที่มีเงิน',`ได้ ${round(m*100)}%`,bt('fuel:'+m,baht(m*c.full),m<.01?'disabled':''))}},
  E(){const v=V(),c=C();if(c.en!='ev')return{t:'สถานีชาร์จ',s:'',h:`<p>${c.n} ใช้น้ำมัน ต้องไปปั๊ม</p>`+bt('nav:G','นำทางไปปั๊มน้ำมัน','class="go"')};return{t:'สถานีชาร์จ',s:`${c.n} แบต ${round(v.fuel*100)}% เงินสด ${baht(S.cash)}`,h:[.5,.8,1].map(p=>{const f=p-v.fuel;return li(`ชาร์จถึง ${p*100}%`,f>0?`ใช้เวลา ${round(chT(v.fuel,p))} นาที`:'แบตเกินระดับนี้แล้ว',bt('charge:'+p,f>0?baht(max(1,f*c.full)):'พอแล้ว',f<=.005?'disabled':'class="go"'))}).join('')+'<p class="note">ช่วง 80 ถึง 100% ชาร์จช้ากว่าปกติ ถ้ามีงานค้างอยู่เวลาจะเดินต่อ</p>'}},
  F(){return{t:'ร้านข้าว',s:`อิ่ม ${round(S.hunger)}% แรง ${round(S.energy)}% เงินสด ${baht(S.cash)}`,h:MENU.map((m,i)=>li(m[0],`อิ่มเพิ่ม ${m[2]}%${m[4]?`, แรงเพิ่ม ${m[4]}%`:''}, ใช้เวลา ${m[3]} นาที`,bt('eat:'+i,baht(m[1]),'class="go"'))).join('')}},
@@ -374,11 +388,12 @@ const VIEW={
 let amt=1000,sd=null;
 const chT=(a,b)=>(max(0,min(b,.8)-a)*50)+(max(0,b-max(a,.8))*110);
 const closest=t=>pois.filter(p=>p.t==t).sort((a,b)=>man(S,a)-man(S,b))[0],homeP=i=>HOMES[i].price-HOMES[S.home].price*.8;
-function open(k,d){sheet=k;sd=d;for(const q in keys)keys[q]=false;joy=null;brake=false;if(k=='jobs')tickOffers();draw();$('body').scrollTop=0;$('shx').focus({preventScroll:true})}
+function open(k,d){sheet=k;sd=d;for(const q in keys)keys[q]=false;kd=[];padOff();joy=null;brake=false;if(k=='jobs')tickOffers();draw();$('body').scrollTop=0;$('shx').focus({preventScroll:true})}
 function draw(){const v=VIEW[sheet](sd);$('wrap').hidden=false;$('sh').textContent=v.t;$('ss').textContent=v.s;const tb=TABS.some(t=>t[0]==sheet);$('tabs').hidden=!tb;$('tabs').innerHTML=tb?TABS.map(t=>bt('tab:'+t[0],t[1],t[0]==sheet?'class="on" aria-current="page"':'')).join(''):'';const y=$('body').scrollTop;$('body').innerHTML=v.h;$('body').scrollTop=y;$('body').querySelectorAll('canvas[data-m]').forEach(c=>{const q=c.getContext('2d'),m=CARS[c.dataset.m];q.translate(92,70);q.scale(m.k=='bike'?3.4:2.5,m.k=='bike'?3.4:2.5);sprite(q,0,0,-.35,m)});if(playing)hud()}
 function close(){sheet=null;$('wrap').hidden=true;save();cv.focus({preventScroll:true});if(playing){hud();if(S.hunger<=0||S.energy<=0)collapse()}}
 const swap=i=>{S.cur=i;vx=vy=0;offers=[];tickOffers()};
 const ACT={
+ easy(v){S.easy=!!v},
  close,tab:k=>open(k),take:accept,cancel(){failJob('ยกเลิกงานแล้ว',.15);tickOffers()},
  nav(t){nav=t=='job'?null:t=='home'?{...HOMES[S.home]}:closest(t);close()},
  use(i){swap(+i);toast('เปลี่ยนมาขับ '+C().n)},
@@ -417,11 +432,17 @@ addEventListener('keydown',e=>{
  if(sheet){if(e.code=='Escape'){e.preventDefault();close()}else if(e.code=='Tab'){const f=[...$('sheet').querySelectorAll('button:not(:disabled),input')],i=f.indexOf(document.activeElement);if(e.shiftKey?i<=0:i==f.length-1){e.preventDefault();f[e.shiftKey?f.length-1:0].focus()}}return}
  if(!playing||e.ctrlKey||e.metaKey||e.altKey)return;
  if(/^(Arrow|Space)/.test(e.code)&&!(e.code=='Space'&&e.target.tagName=='BUTTON'))e.preventDefault();
- keys[e.code]=true;if(e.repeat)return;if(e.code=='KeyE')enter();if(e.code=='KeyJ'||e.code=='KeyP')open('jobs')});
-addEventListener('keyup',e=>{keys[e.code]=false});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;joy=null;brake=false});
+ keys[e.code]=true;if(e.repeat)return;const ad=ARW[e.code];if(ad!=null)kd=[...kd.filter(d=>d!=ad),ad];if(e.code=='KeyE')enter();if(e.code=='KeyJ'||e.code=='KeyP')open('jobs')});
+addEventListener('keyup',e=>{keys[e.code]=false;const d=ARW[e.code];if(d!=null)kd=kd.filter(x=>x!=d)});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;joy=null;brake=false;kd=[];padOff()});
 cv.addEventListener('pointerdown',e=>{if(!playing||sheet||joy)return;audio();cv.focus();try{cv.setPointerCapture(e.pointerId)}catch(x){}joy={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:0,y:0,m:0}});
 cv.addEventListener('pointermove',e=>{if(!joy||joy.id!=e.pointerId)return;let x=(e.clientX-joy.ox)/50,y=(e.clientY-joy.oy)/50,m=hypot(x,y);if(m>1){x/=m;y/=m;m=1}joy.x=x;joy.y=y;joy.m=m});
+function padOff(){pad.d=-1;pad.x=pad.y=0;pad.id=null;for(const b of $('pad').children)b.classList.remove('on')}
+const padAt=e=>{const b=$('pad').getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,m=hypot(x,y);let d=-1;pad.x=pad.y=0;if(m>16){d=abs(x)>abs(y)?(x>0?0:2):(y>0?1:3);pad.x=abs(x)>m*.38?sign(x):0;pad.y=abs(y)>m*.38?sign(y):0}pad.d=d;[...$('pad').children].forEach((b,i)=>b.classList.toggle('on',S.easy?i==d:[pad.x>0,pad.y>0,pad.x<0,pad.y<0][i]))};
+$('pad').addEventListener('pointerdown',e=>{if(!playing||sheet||pad.id!=null)return;e.preventDefault();audio();pad.id=e.pointerId;try{$('pad').setPointerCapture(e.pointerId)}catch(x){}padAt(e)});
+$('pad').addEventListener('pointermove',e=>{if(pad.id===e.pointerId)padAt(e)});
+for(const t of['pointerup','pointercancel','lostpointercapture'])$('pad').addEventListener(t,e=>{if(pad.id===e.pointerId)padOff()});
+$('pad').addEventListener('contextmenu',e=>e.preventDefault());
 const jup=e=>{if(joy?.id==e.pointerId)joy=null};cv.addEventListener('pointerup',jup);cv.addEventListener('pointercancel',jup);
 for(const[t,v]of[['pointerdown',true],['pointerup',false],['pointercancel',false],['pointerleave',false]])$('brake').addEventListener(t,()=>{brake=v});
 $('brake').addEventListener('contextmenu',e=>e.preventDefault());
@@ -433,8 +454,8 @@ function step(dt){
  if(!playing)return;
  drive(dt);addTime(dt*2);if(sheet)return;
  const j=S.job;
- if(j){const p=j.st?j.b:j.a;if(man(S,p)<62&&hypot(vx,vy)<28){hold+=dt/.8;if(hold>=1)jobStep()}else hold=0;if(S.job&&now()>j.due+60)failJob('สายเกินไป ลูกค้ายกเลิกงาน',.3)}
- if(nav&&man(S,nav)<60)nav=null;
+ if(j){const p=j.st?j.b:j.a;if(man(S,p)<STOP&&hypot(vx,vy)<28){hold+=dt/.8;if(hold>=1)jobStep()}else hold=0;if(S.job&&now()>j.due+60)failJob('สายเกินไป ลูกค้ายกเลิกงาน',.3)}
+ if(nav&&man(S,nav)<STOP)nav=null;
  if(S.hunger<=0||S.energy<=0)collapse();
  offT+=dt;if(offT>3){offT=0;tickOffers()}
 }
@@ -457,6 +478,6 @@ function boot(d){
  requestAnimationFrame(frame);
 }
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,playing}));
-if(location.hash=='#dev')window.dev={get S(){return S},step,ACT,open,close,tickOffers,get offers(){return offers},VIEW,HOMES,CARS,pois,snap,npc,rollover,get sheet(){return sheet},joy(v){joy=v},hud,route,target,tow,V};
+if(location.hash=='#dev')window.dev={get S(){return S},step,ACT,open,close,tickOffers,get offers(){return offers},VIEW,HOMES,CARS,pois,snap,npc,rollover,get sheet(){return sheet},joy(v){joy=v},pad,hud,route,target,tow,V};
 hot?.ready?hot.ready(boot):boot(hot?.data);
 }
